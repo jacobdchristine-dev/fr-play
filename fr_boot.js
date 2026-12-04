@@ -1,13 +1,20 @@
 // s1446 boot: title art first, every other hd/ image queued until the title is on screen, then streamed in priority order.
+// s1501: FR_BOOT_READY resolves once the HD title and every priority-0 image (world tiles, NPCs, hero) are loaded; the title menu waits on it so no input reaches a half-loaded (pixel) game.
 (function(){
- var T=window.FR_TITLE_IMG=new Image();T.fetchPriority='high';T.src='hd/title_hd.jpg?v=s1444';
- var D=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src'),q=[],open=false,act=0,MAX=8;
+ var T=window.FR_TITLE_IMG=new Image();T.fetchPriority='high';
+ var D=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src'),q=[],open=false,act=0,MAX=8,p0=0,titleOk=false,ready=false,res;
+ window.FR_BOOT_READY=new Promise(function(r){res=r;});
+ function check(){if(!ready&&titleOk&&open&&p0===0){ready=true;res();}}
  function pri(u){return /hd\/(npc|world|hero|tb)\//.test(u)||/hero_walk|back\/player/.test(u)?0:/hd\/fx\//.test(u)?3:/hd\/(fr\/)?back\//.test(u)?2:1;}
- function pump(){q.sort(function(a,b){return a.p-b.p});while(act<MAX&&q.length){var j=q.shift();act++;var done=function(){act--;pump()};
+ function pump(){q.sort(function(a,b){return a.p-b.p});while(act<MAX&&q.length){var j=q.shift();act++;var done=(function(p){return function(){act--;if(p===0)p0--;pump();check();};})(j.p);
   j.i.addEventListener('load',done,{once:true});j.i.addEventListener('error',done,{once:true});D.set.call(j.i,j.u);}}
  Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,enumerable:D.enumerable,get:D.get,set:function(u){
-  if(open&&!q.length&&act<MAX||this===T||!/(^|\/)hd\//.test(String(u)))return D.set.call(this,u);q.push({i:this,u:u,p:pri(String(u))});if(open)pump();}});
- function release(){if(open)return;open=true;pump();}
+  if(open&&!q.length&&act<MAX||this===T||!/(^|\/)hd\//.test(String(u)))return D.set.call(this,u);var p=pri(String(u));if(p===0)p0++;q.push({i:this,u:u,p:p});if(open)pump();}});
+ function release(){if(open)return;open=true;pump();check();}
  window.FR_BOOT_RELEASE=release;
-  setTimeout(release,15000);
+ function tdone(){titleOk=true;setTimeout(release,300);check();}
+ T.addEventListener('load',tdone,{once:true});T.addEventListener('error',tdone,{once:true});
+ T.src='hd/title_hd.jpg?v=s1444';
+ setTimeout(release,15000);
+ setTimeout(function(){if(!ready){ready=true;res();}},30000);
 })();
