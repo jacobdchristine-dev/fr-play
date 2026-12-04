@@ -1,4 +1,5 @@
 // s1446 boot: title art first, every other hd/ image queued until the title is on screen, then streamed in priority order.
+// s1581: the menu waits at most 2.5s after release (8s hard cap); waiting for every priority-0 image froze phones on slow networks for up to 30s.
 // s1501: FR_BOOT_READY resolves once the HD title and every priority-0 image (world tiles, NPCs, hero) are loaded; the title menu waits on it so no input reaches a half-loaded (pixel) game.
 (function(){
  var T=window.FR_TITLE_IMG=new Image();T.fetchPriority='high';
@@ -10,11 +11,12 @@
   j.i.addEventListener('load',done,{once:true});j.i.addEventListener('error',done,{once:true});D.set.call(j.i,j.u);}}
  Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,enumerable:D.enumerable,get:D.get,set:function(u){
   if(open&&!q.length&&act<MAX||this===T||!/(^|\/)hd\//.test(String(u)))return D.set.call(this,u);var p=pri(String(u));if(p===0)p0++;q.push({i:this,u:u,p:p});if(open)pump();}});
- function release(){if(open)return;open=true;pump();check();}
+ function release(){if(open)return;open=true;pump();check();setTimeout(fin,2500);}
+ function fin(){if(!ready){ready=true;res();}}
  window.FR_BOOT_RELEASE=release;
  function tdone(){titleOk=true;setTimeout(release,300);check();}
  T.addEventListener('load',tdone,{once:true});T.addEventListener('error',tdone,{once:true});
  T.src='hd/title_hd.jpg?v=s1444';
  setTimeout(release,15000);
- setTimeout(function(){if(!ready){ready=true;res();}},30000);
+ setTimeout(fin,8000);
 })();
