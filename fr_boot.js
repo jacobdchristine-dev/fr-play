@@ -22,4 +22,29 @@
  T.src='hd/title_hd.jpg?v=s1444';
  setTimeout(release,15000);
  setTimeout(fin,8000);
+ // s1717 title speed: the title MENU is usable before the game scripts arrive. A DOM menu sits over the title art (same box as fr_core's title menu); the pick is held in FR_PRE_PICK and fr_core's titleScreen takes it once the game is in. A progress bar shows if the player picks before the chunks finish.
+ (function(){var wrap=document.getElementById('wrap');if(!wrap||!cv)return;
+  function has(k){try{var v=JSON.parse(localStorage.getItem(k)||'null');return !!(v&&v.game==='main');}catch(e){return false;}}
+  var items=(has('fallenrunes.save')||has('fallenrunes.autosave'))?['CONTINUE','NEW GAME','OPTION']:['NEW GAME','OPTION'],sel=0,picked=null,dead=false;
+  window.FR_SHELL_ITEMS=items;
+  var st=document.createElement('style');st.textContent='#frShell{position:absolute;z-index:5;pointer-events:none;font:bold 1px monospace}#frShell .bx{position:absolute;background:#fff;border:solid #202020;box-sizing:border-box;color:#202020}#frShell .r{position:absolute;white-space:nowrap}#frShell .pb{position:absolute;background:#000a;color:#fff;box-sizing:border-box}#frShell .pb i{position:absolute;left:0;top:0;bottom:0;background:#ffb030}';
+  document.head.appendChild(st);var o=document.createElement('div');o.id='frShell';wrap.appendChild(o);if(getComputedStyle(wrap).position==='static')wrap.style.position='relative';
+  function nch(){return document.querySelectorAll('script[src*="wb."][src*=".min.js"]').length||1;}
+  function draw(){if(dead)return;var u=cv.offsetWidth/160;o.style.left=cv.offsetLeft+'px';o.style.top=cv.offsetTop+'px';o.style.width=cv.offsetWidth+'px';o.style.height=cv.offsetHeight+'px';o.style.fontSize=(7*u)+'px';
+   var h='',n=items.length;
+   if(!picked){h+='<div class="bx" style="left:'+4*u+'px;top:'+(136-n*11)*u+'px;width:'+92*u+'px;height:'+(n*11+8)*u+'px;border-width:'+u+'px">';
+    for(var i=0;i<n;i++)h+='<div class="r" style="left:'+3*u+'px;top:'+(3+i*11)*u+'px;line-height:'+11*u+'px">'+(i===sel?'▶':'&nbsp;')+' '+items[i]+'</div>';h+='</div>';}
+   else{var c=Math.min(window.FR_CH||0,nch()),f=c/nch();h+='<div class="pb" style="left:'+20*u+'px;top:'+118*u+'px;width:'+120*u+'px;height:'+14*u+'px;border:'+u+'px solid #fff"><i style="width:'+(f*100)+'%"></i><span style="position:absolute;left:0;right:0;text-align:center;line-height:'+12*u+'px;font-size:'+6*u+'px">LOADING '+Math.round(f*100)+'%</span></div>';}
+   o.innerHTML=h;}
+  function key(k){if(dead||picked)return;if(k==='up')sel=(sel+items.length-1)%items.length;else if(k==='down')sel=(sel+1)%items.length;else if(k==='A'||k==='START'){picked=items[sel];window.FR_PRE_PICK=picked;}draw();}
+  var KM={ArrowUp:'up',ArrowDown:'down',w:'up',s:'down',z:'A',Enter:'START',x:'A',' ':'A'};
+  function kd(e){var k=KM[e.key];if(k&&!e.repeat)key(k);}addEventListener('keydown',kd);
+  var pad=document.getElementById('dpad'),bA=document.getElementById('btnA'),bS=document.getElementById('btnStart');
+  function pd(e){var r=pad.getBoundingClientRect(),dy=e.clientY-(r.top+r.height/2),dx=e.clientX-(r.left+r.width/2);if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>r.height*0.12)key(dy<0?'up':'down');}
+  function pa(){key('A');}function ps(){key('START');}
+  if(pad)pad.addEventListener('pointerdown',pd);if(bA)bA.addEventListener('pointerdown',pa);if(bS)bS.addEventListener('pointerdown',ps);
+  addEventListener('resize',draw);var iv=setInterval(draw,250);
+  window.FR_SHELL_DONE=function(){if(dead)return;dead=true;clearInterval(iv);removeEventListener('keydown',kd);if(pad)pad.removeEventListener('pointerdown',pd);if(bA)bA.removeEventListener('pointerdown',pa);if(bS)bS.removeEventListener('pointerdown',ps);o.remove();};
+  draw();window.__MENU=performance.now();
+ })();
 })();
