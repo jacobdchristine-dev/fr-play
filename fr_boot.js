@@ -16,9 +16,8 @@
  window.FR_BOOT_RELEASE=release;
  function tdone(){titleOk=true;setTimeout(release,300);check();}
  T.addEventListener('load',tdone,{once:true});T.addEventListener('error',tdone,{once:true});
- // s1716 title-speed: paint a small copy of the title art (same cover crop as fr_core drawTitle) onto the canvas the moment it lands, while the game bundle downloads; the game loop draws over it once running.
- var SP=new Image(),cv=document.getElementById('screen');
- SP.addEventListener('load',function(){if(!cv||typeof ctx!=='undefined')return;cv.width=640;cv.height=576;var g=cv.getContext('2d');g.imageSmoothingEnabled=true;g.drawImage(SP,0,0,640,576);},{once:true});D.set.call(SP,'hd/title_splash.jpg?v=s1716');
+ // s1734: the title art is now inline in index.html (CSS background of #screen), so no splash fetch competes with the game chunks.
+ var cv=document.getElementById('screen');
  T.src='hd/title_hd.jpg?v=s1444';
  setTimeout(release,15000);
  setTimeout(fin,8000);
