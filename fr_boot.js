@@ -1,8 +1,74 @@
 // s1446 boot: title art first, every other hd/ image queued until the title is on screen, then streamed in priority order.
 // s1581: the menu waits at most 2.5s after release (8s hard cap); waiting for every priority-0 image froze phones on slow networks for up to 30s.
 // s1501: FR_BOOT_READY resolves once the HD title and every priority-0 image (world tiles, NPCs, hero) are loaded; the title menu waits on it so no input reaches a half-loaded (pixel) game.
+// urgent_1211 (Jake: the title "pops up one way until it fully loads"): this file is the ONE title painter. It draws the final title (art, runes, menu box, bitmap font)
+// on the game canvas from the first frame; game.js keeps that canvas and fr_core's drawTitle calls FR_PAINT_TITLE, so there is no placeholder look and no swap.
+// The save list comes from the server (FR_SAVES_P, read by store.js too) before the menu is drawn, so CONTINUE shows on a device whose storage iOS wiped.
+const FONT_SRC={
+'A':'.###. #...# #...# ##### #...# #...# #...# .....','B':'####. #...# #...# ####. #...# #...# ####. .....',
+'C':'.###. #...# #.... #.... #.... #...# .###. .....','D':'####. #...# #...# #...# #...# #...# ####. .....',
+'E':'##### #.... #.... ####. #.... #.... ##### .....','F':'##### #.... #.... ####. #.... #.... #.... .....',
+'G':'.###. #...# #.... #.### #...# #...# .###. .....','H':'#...# #...# #...# ##### #...# #...# #...# .....',
+'I':'.###. ..#.. ..#.. ..#.. ..#.. ..#.. .###. .....','J':'..### ...#. ...#. ...#. ...#. #..#. .##.. .....',
+'K':'#...# #..#. #.#.. ##... #.#.. #..#. #...# .....','L':'#.... #.... #.... #.... #.... #.... ##### .....',
+'M':'#...# ##.## #.#.# #.#.# #...# #...# #...# .....','N':'#...# ##..# #.#.# #..## #...# #...# #...# .....',
+'O':'.###. #...# #...# #...# #...# #...# .###. .....','P':'####. #...# #...# ####. #.... #.... #.... .....',
+'Q':'.###. #...# #...# #...# #.#.# #..#. .##.# .....','R':'####. #...# #...# ####. #.#.. #..#. #...# .....',
+'S':'.###. #...# #.... .###. ....# #...# .###. .....','T':'##### ..#.. ..#.. ..#.. ..#.. ..#.. ..#.. .....',
+'U':'#...# #...# #...# #...# #...# #...# .###. .....','V':'#...# #...# #...# #...# #...# .#.#. ..#.. .....',
+'W':'#...# #...# #...# #.#.# #.#.# ##.## #...# .....','X':'#...# #...# .#.#. ..#.. .#.#. #...# #...# .....',
+'Y':'#...# #...# .#.#. ..#.. ..#.. ..#.. ..#.. .....','Z':'##### ....# ...#. ..#.. .#... #.... ##### .....',
+'a':'..... ..... .###. ....# .#### #...# .#### .....','b':'#.... #.... ####. #...# #...# #...# ####. .....',
+'c':'..... ..... .###. #.... #.... #...# .###. .....','d':'....# ....# .#### #...# #...# #...# .#### .....',
+'e':'..... ..... .###. #...# ##### #.... .###. .....','f':'..##. .#... ####. .#... .#... .#... .#... .....',
+'g':'..... ..... .#### #...# #...# .#### ....# .###.','h':'#.... #.... ####. #...# #...# #...# #...# .....',
+'i':'..#.. ..... .##.. ..#.. ..#.. ..#.. .###. .....','j':'...#. ..... ..##. ...#. ...#. ...#. #..#. .##..',
+'k':'#.... #.... #..#. #.#.. ##... #.#.. #..#. .....','l':'.##.. ..#.. ..#.. ..#.. ..#.. ..#.. .###. .....',
+'m':'..... ..... ##.#. #.#.# #.#.# #.#.# #...# .....','n':'..... ..... ####. #...# #...# #...# #...# .....',
+'o':'..... ..... .###. #...# #...# #...# .###. .....','p':'..... ..... ####. #...# #...# ####. #.... #....',
+'q':'..... ..... .#### #...# #...# .#### ....# ....#','r':'..... ..... #.##. ##..# #.... #.... #.... .....',
+'s':'..... ..... .#### #.... .###. ....# ####. .....','t':'.#... .#... ####. .#... .#... .#..# ..##. .....',
+'u':'..... ..... #...# #...# #...# #..## .##.# .....','v':'..... ..... #...# #...# #...# .#.#. ..#.. .....',
+'w':'..... ..... #...# #...# #.#.# #.#.# .#.#. .....','x':'..... ..... #...# .#.#. ..#.. .#.#. #...# .....',
+'y':'..... ..... #...# #...# #...# .#### ....# .###.','z':'..... ..... ##### ...#. ..#.. .#... ##### .....',
+'0':'.###. #...# #..## #.#.# ##..# #...# .###. .....','1':'..#.. .##.. ..#.. ..#.. ..#.. ..#.. .###. .....',
+'2':'.###. #...# ....# ...#. ..#.. .#... ##### .....','3':'##### ...#. ..#.. ...#. ....# #...# .###. .....',
+'4':'...#. ..##. .#.#. #..#. ##### ...#. ...#. .....','5':'##### #.... ####. ....# ....# #...# .###. .....',
+'6':'..##. .#... #.... ####. #...# #...# .###. .....','7':'##### ....# ...#. ..#.. .#... .#... .#... .....',
+'8':'.###. #...# #...# .###. #...# #...# .###. .....','9':'.###. #...# #...# .#### ....# ...#. .##.. .....',
+'.':'..... ..... ..... ..... ..... .##.. .##.. .....',',':'..... ..... ..... ..... ..... .##.. ..#.. .#...',
+'!':'..#.. ..#.. ..#.. ..#.. ..#.. ..... ..#.. .....','?':'.###. #...# ....# ...#. ..#.. ..... ..#.. .....',
+"'":'..#.. ..#.. .#... ..... ..... ..... ..... .....',':':'..... .##.. .##.. ..... .##.. .##.. ..... .....',
+'-':'..... ..... ..... .###. ..... ..... ..... .....','/':'....# ....# ...#. ..#.. .#... #.... #.... .....',
+'(':'...#. ..#.. .#... .#... .#... ..#.. ...#. .....',')':'.#... ..#.. ...#. ...#. ...#. ..#.. .#... .....',
+'+':'..... ..#.. ..#.. ##### ..#.. ..#.. ..... .....','$':'..#.. .#### #.#.. .###. ..#.# ####. ..#.. .....',
+ '%':'##..# ##.#. ...#. ..#.. .#... .#.## #..## .....',
+'>':'#.... ##... ###.. ####. ###.. ##... #.... .....','~':'..... ##### .###. ..#.. ..... ..... ..... .....','^':'..... ..#.. .###. ##### ..... ..... ..... .....',
+'&':'.##.. #..#. #.#.. .#... #.#.# #..#. .##.# .....','"':'.#.#. .#.#. ..... ..... ..... ..... ..... .....',
+'=':'..... ..... ##### ..... ##### ..... ..... .....','#':'.#.#. ##### .#.#. .#.#. ##### .#.#. ..... .....',
+'_':'..... ..... ..... ..... ..... ..... ##### .....','*':'..... .#.#. ##### ##### .###. ..#.. ..... .....',
+'<':'....# ...## ..### .#### ..### ...## ....# .....',
+};
+const FONT={};for(const ch in FONT_SRC){FONT[ch]=FONT_SRC[ch].split(' ');}
+const fontCache={};
+function glyphCanvas(ch,color){const key=ch+color;if(fontCache[key])return fontCache[key];const g=FONT[ch];if(!g)return null;
+ const c=document.createElement('canvas');c.width=5;c.height=8;const x=c.getContext('2d');x.fillStyle=color;
+ g.forEach((row,y)=>{for(let i=0;i<5;i++)if(row[i]==='#')x.fillRect(i,y,1,1);});fontCache[key]=c;return c;}
+function drawText(ctx,s,x,y,color){if(window.WB_hudOff)return;color=color||'#181010';s=String(s);for(let i=0;i<s.length;i++){const g=glyphCanvas(s[i],color);if(g)ctx.drawImage(g,x+i*6,y);}}
+function textW(s){return String(s).length*6;}
+// GSC menu look (folded from gsc_ui.js, s1517)
+const GSC={ink:'#181818',dk:'#506878',md:'#90a8b8',lt:'#d8e8f0',paper:'#f8f8f0'};
+// GSC-style frame: dark outer line with cut corners, blue-grey bevel, white inner rule, corner studs
+function box(x,y,w,h,g){if(window.WB_hudOff)return;const c=g||ctx;c.fillStyle=GSC.paper;c.fillRect(x,y,w,h);
+ c.fillStyle=GSC.ink;c.fillRect(x+2,y,w-4,1);c.fillRect(x+2,y+h-1,w-4,1);c.fillRect(x,y+2,1,h-4);c.fillRect(x+w-1,y+2,1,h-4);
+ c.fillRect(x+1,y+1,1,1);c.fillRect(x+w-2,y+1,1,1);c.fillRect(x+1,y+h-2,1,1);c.fillRect(x+w-2,y+h-2,1,1);
+ c.fillStyle=GSC.md;c.fillRect(x+2,y+1,w-4,2);c.fillRect(x+2,y+h-3,w-4,2);c.fillRect(x+1,y+2,2,h-4);c.fillRect(x+w-3,y+2,2,h-4);
+ c.fillStyle=GSC.lt;c.fillRect(x+2,y+1,w-4,1);c.fillRect(x+1,y+2,1,h-4);
+ c.fillStyle=GSC.ink;c.fillRect(x+3,y+3,w-6,1);c.fillRect(x+3,y+h-4,w-6,1);c.fillRect(x+3,y+3,1,h-6);c.fillRect(x+w-4,y+3,1,h-6);
+ c.fillStyle=GSC.dk;[[x+1,y+1],[x+w-4,y+1],[x+1,y+h-4],[x+w-4,y+h-4]].forEach(([a,b])=>{c.fillRect(a+1,b+1,1,1);});}
 (function(){
- var T=window.FR_TITLE_IMG=new Image();T.fetchPriority='high';
+
+ var T=window.FR_TITLE_IMG=new Image();T.fetchPriority='high';T.decoding='sync';
  var D=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src'),q=[],open=false,act=0,MAX=8,p0=0,titleOk=false,ready=false,res;
  window.FR_BOOT_READY=new Promise(function(r){res=r;});
  function check(){if(!ready&&titleOk&&open&&p0===0){ready=true;res();}}
@@ -19,34 +85,48 @@
  window.FR_BOOT_RELEASE=release;
  function tdone(){titleOk=true;setTimeout(release,300);check();}
  T.addEventListener('load',tdone,{once:true});T.addEventListener('error',tdone,{once:true});
- // s1734: the title art is now inline in index.html (CSS background of #screen), so no splash fetch competes with the game chunks.
  var cv=document.getElementById('screen');
- T.src='hd/title_hd.jpg?v=s1444';
+ T.src='hd/title_splash.jpg?v=s1716';
  setTimeout(release,15000);
  setTimeout(fin,8000);
- // s1717 title speed: the title MENU is usable before the game scripts arrive. A DOM menu sits over the title art (same box as fr_core's title menu); the pick is held in FR_PRE_PICK and fr_core's titleScreen takes it once the game is in. A progress bar shows if the player picks before the chunks finish.
- (function(){var wrap=document.getElementById('wrap');if(!wrap||!cv)return;
-  function has(k){try{var v=JSON.parse(localStorage.getItem(k)||'null');return !!(v&&v.game==='main');}catch(e){return false;}}
-  var items=(has('fallenrunes.save')||has('fallenrunes.autosave'))?['CONTINUE','NEW GAME','OPTION']:['NEW GAME','OPTION'],sel=0,picked=null,dead=false;
-  window.FR_SHELL_ITEMS=items;
-  var st=document.createElement('style');st.textContent='#frShell{position:absolute;z-index:5;pointer-events:none;font:bold 1px monospace}#frShell .bx{position:absolute;background:#fff;border:solid #202020;box-sizing:border-box;color:#202020}#frShell .r{position:absolute;white-space:nowrap}#frShell .pb{position:absolute;background:#000a;color:#fff;box-sizing:border-box}#frShell .pb i{position:absolute;left:0;top:0;bottom:0;background:#ffb030}';
-  document.head.appendChild(st);var o=document.createElement('div');o.id='frShell';wrap.appendChild(o);if(getComputedStyle(wrap).position==='static')wrap.style.position='relative';
+ // server saves, fetched now (before the game chunks compete for the network); store.js uses this same answer for its boot sync
+ var NS=(new URLSearchParams(location.search).get('ns')||'').replace(/[^a-z0-9]/g,'').slice(0,16);
+ window.FR_SAVES_P=fetch('_api/queries/saves?'+new URLSearchParams({ns:NS}),{cache:'no-store'}).then(function(r){return r.json();}).catch(function(e){return {ok:false,error:String(e)};});
+ // title painter (moved from fr_core s1444/s1501): painted sky+logo, twinkles, falling runes. Time based so the runes run on smoothly when fr_core takes over.
+ var R='ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ',W0=160,H0=144;
+ window.FR_PAINT_TITLE=function(g){var f=performance.now()/16.667;g.save();g.setTransform(4,0,0,4,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  if(!(T.complete&&T.naturalWidth)){g.fillStyle='#000';g.fillRect(0,0,W0,H0);g.restore();return false;}
+  var s=Math.max(W0/T.naturalWidth,H0/T.naturalHeight),w=T.naturalWidth*s,h=T.naturalHeight*s;g.drawImage(T,(W0-w)/2,0,w,h);
+  for(var i=0;i<18;i++){var a=0.25+0.75*Math.abs(Math.sin(f*0.03+i*1.7));g.globalAlpha=a*0.8;g.fillStyle='#fff';g.beginPath();g.arc((i*53.3)%W0,(i*29.7)%70,0.35,0,7);g.fill();}
+  g.globalAlpha=1;g.font='bold 7px serif';g.textAlign='center';
+  for(i=0;i<4;i++){var t=((f*0.5+i*55)%220)/220,x=20+i*38+t*40,y=-10+t*120,al=t<0.8?1:(1-t)*5;
+   var gr=g.createLinearGradient(x,y,x-14,y-22);gr.addColorStop(0,'rgba(255,200,80,'+0.7*al+')');gr.addColorStop(1,'rgba(255,120,40,0)');g.strokeStyle=gr;g.lineWidth=1.5;g.beginPath();g.moveTo(x,y);g.lineTo(x-14,y-22);g.stroke();
+   g.globalAlpha=al;g.shadowColor='#ffb030';g.shadowBlur=4;g.fillStyle='#fff3c0';g.fillText(R[(i*7+(f>>6))%R.length],x,y+2.5);g.shadowBlur=0;g.globalAlpha=1;}
+  g.restore();return true;};
+ // s1717 title speed: the title MENU is usable before the game scripts arrive. urgent_1211: drawn on the canvas with the game's own box() and font at fr_core's menu
+ // spot (x4, rows 11px, pad 6), so the hand-off to fr_core's menu (same items, same cursor row) changes nothing on screen. The pick is held in FR_PRE_PICK.
+ (function(){if(!cv)return;cv.width=640;cv.height=576;var g=cv.getContext('2d');window.FR_SHELL_LIVE=1;
+  function has(k,v){try{v=v!==undefined?v:localStorage.getItem(k);v=JSON.parse(v||'null');return !!(v&&v.game==='main');}catch(e){return false;}}
+  var items=null,sel=0,picked=null,dead=false;
+  function setItems(srv){var sv=srv&&srv.ok&&srv.saves||{},k='';var any=has('fallenrunes.save')||has('fallenrunes.autosave')||has(0,sv[k+'fallenrunes.save']&&sv[k+'fallenrunes.save'].data)||has(0,sv[k+'fallenrunes.autosave']&&sv[k+'fallenrunes.autosave'].data);
+   if(items)return;items=any?['CONTINUE','NEW GAME','OPTION']:['NEW GAME','OPTION'];window.FR_SHELL_ITEMS=items;window.__MENU=performance.now();}
+  // menu waits for the server answer (4s cap, then this device's copy) so it never offers NEW GAME only and then changes
+  window.FR_SAVES_P.then(setItems);setTimeout(function(){setItems(null);},4000);
   function nch(){return document.querySelectorAll('script[src*="wb."][src*=".min.js"]').length||1;}
-  function draw(){if(dead)return;var u=cv.offsetWidth/160;o.style.left=cv.offsetLeft+'px';o.style.top=cv.offsetTop+'px';o.style.width=cv.offsetWidth+'px';o.style.height=cv.offsetHeight+'px';o.style.fontSize=(7*u)+'px';
-   var h='',n=items.length;
-   if(!picked){h+='<div class="bx" style="left:'+4*u+'px;top:'+(136-n*11)*u+'px;width:'+92*u+'px;height:'+(n*11+8)*u+'px;border-width:'+u+'px">';
-    for(var i=0;i<n;i++)h+='<div class="r" style="left:'+3*u+'px;top:'+(3+i*11)*u+'px;line-height:'+11*u+'px">'+(i===sel?'▶':'&nbsp;')+' '+items[i]+'</div>';h+='</div>';}
-   else{var c=Math.min(window.FR_CH||0,nch()),f=c/nch();h+='<div class="pb" style="left:'+20*u+'px;top:'+118*u+'px;width:'+120*u+'px;height:'+14*u+'px;border:'+u+'px solid #fff"><i style="width:'+(f*100)+'%"></i><span style="position:absolute;left:0;right:0;text-align:center;line-height:'+12*u+'px;font-size:'+6*u+'px">LOADING '+Math.round(f*100)+'%</span></div>';}
-   o.innerHTML=h;}
-  function key(k){if(dead||picked)return;if(k==='up')sel=(sel+items.length-1)%items.length;else if(k==='down')sel=(sel+1)%items.length;else if(k==='A'||k==='START'){picked=items[sel];window.FR_PRE_PICK=picked;}draw();}
+  function paint(){if(dead)return;var ok=FR_PAINT_TITLE(g);
+   if(ok&&items){g.save();g.setTransform(4,0,0,4,0,0);g.imageSmoothingEnabled=false;var n=items.length,x=4,y=136-n*11;
+    if(!picked){box(x,y,92,n*11+8,g);for(var i=0;i<n;i++){drawText(g,items[i],x+12,y+6+i*11,GSC.ink);if(i===sel)drawText(g,'>',x+5,y+6+i*11,GSC.ink);}}
+    else{var f=Math.min(window.FR_CH||0,nch())/nch();box(20,116,120,16,g);g.fillStyle='#ffb030';g.fillRect(24,120,Math.round(112*f),8);drawText(g,'LOADING '+Math.round(f*100)+'%',80-textW('LOADING '+Math.round(f*100)+'%')/2,120,GSC.ink);}
+    g.restore();}
+   requestAnimationFrame(paint);}
+  function key(k){if(dead||picked||!items)return;if(k==='up')sel=(sel+items.length-1)%items.length;else if(k==='down')sel=(sel+1)%items.length;else if(k==='A'||k==='START'){picked=items[sel];window.FR_PRE_PICK=picked;}window.FR_SHELL_SEL=sel;}
   var KM={ArrowUp:'up',ArrowDown:'down',w:'up',s:'down',z:'A',Enter:'START',x:'A',' ':'A'};
   function kd(e){var k=KM[e.key];if(k&&!e.repeat)key(k);}addEventListener('keydown',kd);
   var pad=document.getElementById('dpad'),bA=document.getElementById('btnA'),bS=document.getElementById('btnStart');
   function pd(e){var r=pad.getBoundingClientRect(),dy=e.clientY-(r.top+r.height/2),dx=e.clientX-(r.left+r.width/2);if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>r.height*0.12)key(dy<0?'up':'down');}
   function pa(){key('A');}function ps(){key('START');}
   if(pad)pad.addEventListener('pointerdown',pd);if(bA)bA.addEventListener('pointerdown',pa);if(bS)bS.addEventListener('pointerdown',ps);
-  addEventListener('resize',draw);var iv=setInterval(draw,250);
-  window.FR_SHELL_DONE=function(){if(dead)return;dead=true;clearInterval(iv);removeEventListener('keydown',kd);if(pad)pad.removeEventListener('pointerdown',pd);if(bA)bA.removeEventListener('pointerdown',pa);if(bS)bS.removeEventListener('pointerdown',ps);o.remove();};
-  draw();window.__MENU=performance.now();
+  window.FR_SHELL_DONE=function(){if(dead)return;dead=true;window.FR_SHELL_LIVE=0;removeEventListener('keydown',kd);if(pad)pad.removeEventListener('pointerdown',pd);if(bA)bA.removeEventListener('pointerdown',pa);if(bS)bS.removeEventListener('pointerdown',ps);};
+  requestAnimationFrame(paint);
  })();
 })();
