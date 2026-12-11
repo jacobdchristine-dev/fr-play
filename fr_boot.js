@@ -11,7 +11,10 @@
   j.i.addEventListener('load',done,{once:true});j.i.addEventListener('error',done,{once:true});D.set.call(j.i,j.u);}}
  Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,enumerable:D.enumerable,get:D.get,set:function(u){
   if(open&&!q.length&&act<MAX||this===T||!/(^|\/)hd\//.test(String(u)))return D.set.call(this,u);var p=pri(String(u));if(p===0)p0++;q.push({i:this,u:u,p:p});if(open)pump();}});
- function release(){if(open)return;open=true;pump();check();setTimeout(fin,2500);}
+ // s1744: the Pana grid keeps the trick iframe hidden until its window 'load' event, and an image started before load holds that event.
+ // Streaming hundreds of hd/ images first kept load (and the game) hidden on a phone's first open; a reload was all 304s, so it worked.
+ // So hd/ streaming only starts once the page has loaded.
+ function release(){if(open)return;if(document.readyState!=='complete'){if(!release.w){release.w=1;addEventListener('load',function(){setTimeout(release,0);},{once:true});}return;}open=true;pump();check();setTimeout(fin,2500);}
  function fin(){if(!ready){ready=true;res();}}
  window.FR_BOOT_RELEASE=release;
  function tdone(){titleOk=true;setTimeout(release,300);check();}
