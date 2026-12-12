@@ -91,7 +91,12 @@ function box(x,y,w,h,g){if(window.WB_hudOff)return;const c=g||ctx;c.fillStyle=GS
  setTimeout(fin,8000);
  // server saves, fetched now (before the game chunks compete for the network); store.js uses this same answer for its boot sync
  var NS=(new URLSearchParams(location.search).get('ns')||'').replace(/[^a-z0-9]/g,'').slice(0,16);
- window.FR_SAVES_P=fetch('_api/queries/saves?'+new URLSearchParams({ns:NS}),{cache:'no-store'}).then(function(r){return r.json();}).catch(function(e){return {ok:false,error:String(e)};});
+ // s1768: inside the Pana app the backend answers through the trick SDK (store.js's first path); a bare fetch alone came back not-ok there, so the menu offered NEW GAME only. Try fetch, then the SDK.
+ function fq(){return Promise.race([fetch('_api/queries/saves?'+new URLSearchParams({ns:NS}),{cache:'no-store'}).then(function(r){return r.json();}),new Promise(function(_,j){setTimeout(function(){j(new Error('timeout'));},5000);})]);}
+ function sq(){if(!(window.CP_BASE&&!/\{\{/.test(window.CP_BASE)))return Promise.reject(new Error('no sdk'));
+  return import(window.CP_BASE+'/sdk/trick.v3.js').then(function(m){return m.Trick({id:'com.pana.fallen-runes'}).query('saves',{ns:NS});}).then(function(r){return (r&&typeof r==='object'&&!('ok' in r)&&(r.data||r.result))?(r.data||r.result):r;});}
+ function okS(r){return !!(r&&r.ok&&r.saves);}
+ window.FR_SAVES_P=fq().catch(function(e){return {ok:false,error:String(e)};}).then(function(r){return okS(r)?r:sq().then(function(x){return okS(x)?x:r;},function(){return r;});});
  // title painter (moved from fr_core s1444/s1501): painted sky+logo, twinkles, falling runes. Time based so the runes run on smoothly when fr_core takes over.
  var R='ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ',W0=160,H0=144;
  window.FR_PAINT_TITLE=function(g){var f=performance.now()/16.667;g.save();g.setTransform(4,0,0,4,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
@@ -107,9 +112,9 @@ function box(x,y,w,h,g){if(window.WB_hudOff)return;const c=g||ctx;c.fillStyle=GS
  // spot (x4, rows 11px, pad 6), so the hand-off to fr_core's menu (same items, same cursor row) changes nothing on screen. The pick is held in FR_PRE_PICK.
  (function(){if(!cv)return;cv.width=640;cv.height=576;var g=cv.getContext('2d');window.FR_SHELL_LIVE=1;
   function has(k,v){try{v=v!==undefined?v:localStorage.getItem(k);v=JSON.parse(v||'null');return !!(v&&v.game==='main');}catch(e){return false;}}
-  var items=null,sel=0,picked=null,dead=false;
+  var items=null,sel=0,picked=null,dead=false,touched=false; // s1768: a late server answer may still add CONTINUE until the first input
   function setItems(srv){var sv=srv&&srv.ok&&srv.saves||{},k='';var any=has('fallenrunes.save')||has('fallenrunes.autosave')||has(0,sv[k+'fallenrunes.save']&&sv[k+'fallenrunes.save'].data)||has(0,sv[k+'fallenrunes.autosave']&&sv[k+'fallenrunes.autosave'].data);
-   if(items)return;items=any?['CONTINUE','NEW GAME','OPTION']:['NEW GAME','OPTION'];window.FR_SHELL_ITEMS=items;window.__MENU=performance.now();}
+   if(items){if(any&&items[0]!=='CONTINUE'&&!picked&&!touched){items=['CONTINUE'].concat(items);window.FR_SHELL_ITEMS=items;}return;}items=any?['CONTINUE','NEW GAME','OPTION']:['NEW GAME','OPTION'];window.FR_SHELL_ITEMS=items;window.__MENU=performance.now();}
   // menu waits for the server answer (4s cap, then this device's copy) so it never offers NEW GAME only and then changes
   window.FR_SAVES_P.then(setItems);setTimeout(function(){setItems(null);},4000);
   function nch(){return document.querySelectorAll('script[src*="wb."][src*=".min.js"]').length||1;}
@@ -119,7 +124,7 @@ function box(x,y,w,h,g){if(window.WB_hudOff)return;const c=g||ctx;c.fillStyle=GS
     else{var f=Math.min(window.FR_CH||0,nch())/nch();box(20,116,120,16,g);g.fillStyle='#ffb030';g.fillRect(24,120,Math.round(112*f),8);drawText(g,'LOADING '+Math.round(f*100)+'%',80-textW('LOADING '+Math.round(f*100)+'%')/2,120,GSC.ink);}
     g.restore();}
    requestAnimationFrame(paint);}
-  function key(k){if(dead||picked||!items)return;if(k==='up')sel=(sel+items.length-1)%items.length;else if(k==='down')sel=(sel+1)%items.length;else if(k==='A'||k==='START'){picked=items[sel];window.FR_PRE_PICK=picked;}window.FR_SHELL_SEL=sel;}
+  function key(k){if(dead||picked||!items)return;touched=true;if(k==='up')sel=(sel+items.length-1)%items.length;else if(k==='down')sel=(sel+1)%items.length;else if(k==='A'||k==='START'){picked=items[sel];window.FR_PRE_PICK=picked;}window.FR_SHELL_SEL=sel;}
   var KM={ArrowUp:'up',ArrowDown:'down',w:'up',s:'down',z:'A',Enter:'START',x:'A',' ':'A'};
   function kd(e){var k=KM[e.key];if(k&&!e.repeat)key(k);}addEventListener('keydown',kd);
   var pad=document.getElementById('dpad'),bA=document.getElementById('btnA'),bS=document.getElementById('btnStart');
