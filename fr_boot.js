@@ -84,7 +84,11 @@ function box(x,y,w,h,g){if(window.WB_hudOff)return;const c=g||ctx;c.fillStyle=GS
  function fin(){if(!ready){ready=true;res();}}
  window.FR_BOOT_RELEASE=release;
  function tdone(){titleOk=true;setTimeout(release,300);check();}
- T.addEventListener('load',tdone,{once:true});T.addEventListener('error',tdone,{once:true});
+ // s1800: a failed title load (flaky first fetch in the Pana grid) used to leave the canvas black while fr_core's menu box drew on top. Retry the same art;
+ // FR_TITLE_P resolves when it is up (or after the last retry), and fr_core shows its menu only after that.
+ var tres,tn=0;window.FR_TITLE_P=new Promise(function(r){tres=r;});
+ T.addEventListener('load',function(){tres();tdone();});
+ T.addEventListener('error',function(){if(++tn<=4){setTimeout(function(){T.src='hd/title_splash.jpg?v=s1716&r='+tn;},300*tn);if(tn===1)tdone();}else tres();});
  var cv=document.getElementById('screen');
  T.src='hd/title_splash.jpg?v=s1716';
  setTimeout(release,15000);
