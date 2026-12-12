@@ -72,15 +72,32 @@ function box(x,y,w,h,g){if(window.WB_hudOff)return;const c=g||ctx;c.fillStyle=GS
  var D=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src'),q=[],open=false,act=0,MAX=8,p0=0,titleOk=false,ready=false,res;
  window.FR_BOOT_READY=new Promise(function(r){res=r;});
  function check(){if(!ready&&titleOk&&open&&p0===0){ready=true;res();}}
- function pri(u){return /hd\/(npc|world|hero|tb)\//.test(u)||/hero_walk|back\/player/.test(u)?0:/hd\/fx\//.test(u)?3:/hd\/(fr\/)?back\//.test(u)?2:1;}
- function pump(){q.sort(function(a,b){return a.p-b.p});while(act<MAX&&q.length){var j=q.shift();act++;var done=(function(p){return function(){act--;if(p===0)p0--;pump();check();};})(j.p);
+ function pri(u){return /hd\/world\/atlas\./.test(u)?-1:/fr_worldmap_hd\./.test(u)?2:/hd\/(npc|world|hero|tb)\//.test(u)||/hero_walk|back\/player/.test(u)?0:/hd\/fx\//.test(u)?3:/hd\/(fr\/)?back\//.test(u)?2:1;}
+ // s1789: one queue, strict priority: what the held first world frame asked for (-1), then world/NPC/hero (0), then monsters/backs/fx.
+ // p1+ never start while any p0 is queued or in flight, so monster art no longer competes with the map Jake is about to see.
+ var cdone=false;Promise.resolve(window.WB_CHUNKS).then(function(){cdone=true;pump();});
+ function pump(){q.sort(function(a,b){return a.p-b.p});while(act<MAX&&q.length){if(q[0].p>0&&(p0>0||!cdone))break;var j=q.shift();act++;var done=(function(p){return function(){act--;if(p<=0)p0--;pump();check();};})(j.p);
   j.i.addEventListener('load',done,{once:true});j.i.addEventListener('error',done,{once:true});D.set.call(j.i,j.u);}}
+ // s1789 (Jake: "Old pixel art must never show, HD only from first frame"): PN = hd Images not finished yet (queued or loading).
+ // While FR_HD_PROBE is on, fr_core draws the first world frame under the title; any PN image the renderer asks about (complete/naturalWidth) joins WANT,
+ // jumps the queue, and FR_HD_WAIT resolves only once WANT is empty, so only this map's tiles + its NPCs + hero gate, the rest loads behind.
+ var PN=new Set(),WANT=new Set(),hw=[];
+ function hit(i){if(window.FR_HD_PROBE&&PN.has(i)&&!WANT.has(i)){WANT.add(i);for(var k=0;k<q.length;k++)if(q[k].i===i){if(q[k].p===0)p0--;q[k].p=-1;p0++;}}}
+ ['complete','naturalWidth','width'].forEach(function(n){var d=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,n);if(d&&d.get)Object.defineProperty(HTMLImageElement.prototype,n,{configurable:true,enumerable:d.enumerable,get:function(){hit(this);return d.get.call(this);},set:d.set});});
+ function fdone(){PN.delete(this);WANT.delete(this);hwc();}
+ function hwc(){if(hw.length&&open&&!WANT.size&&(window.FR_HD_FRAMES|0)>=2){var a=hw;hw=[];a.forEach(function(f){f();});}}
+ window.FR_HD_TICK=hwc;window.FR_HD_STAT=function(){return {pending:PN.size,want:WANT.size,q:q.length,act:act,p0:p0,open:open};};
+ window.FR_HD_WAIT=function(){return Promise.resolve(window.WB_CHUNKS).then(function(){return new Promise(function(r){hw.push(r);release();hwc();});});};
  Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,enumerable:D.enumerable,get:D.get,set:function(u){
-  if(open&&!q.length&&act<MAX||this===T||!/(^|\/)hd\//.test(String(u)))return D.set.call(this,u);var p=pri(String(u));if(p===0)p0++;q.push({i:this,u:u,p:p});if(open)pump();}});
+  if(this===T||!/(^|\/)hd\/|fr_worldmap_hd\./.test(String(u)))return D.set.call(this,u);var p=pri(String(u));
+  if(!PN.has(this)){PN.add(this);this.addEventListener('load',fdone,{once:true});this.addEventListener('error',fdone,{once:true});}
+  if(window.FR_HD_PROBE){WANT.add(this);p=-1;}
+  if(p<=0)p0++;q.push({i:this,u:u,p:p});if(open)pump();}});
  // s1744: the Pana grid keeps the trick iframe hidden until its window 'load' event, and an image started before load holds that event.
  // Streaming hundreds of hd/ images first kept load (and the game) hidden on a phone's first open; a reload was all 304s, so it worked.
  // So hd/ streaming only starts once the page has loaded.
- function release(){if(open)return;if(document.readyState!=='complete'){if(!release.w){release.w=1;addEventListener('load',function(){setTimeout(release,0);},{once:true});}return;}open=true;pump();check();setTimeout(fin,2500);}
+ function release(){if(open)return;if(document.readyState!=='complete'){if(!release.w){release.w=1;addEventListener('load',function(){setTimeout(release,0);},{once:true});}return;}open=true;pump();
+  /* s1789: world tile atlas (1.9MB, every map draws from it) starts as soon as streaming opens, alongside the game chunks; same URL as tiles_hd.js HDW so that Image reuses it */var A=new Image();A.src='hd/world/atlas.webp?v=13';check();setTimeout(fin,2500);}
  function fin(){if(!ready){ready=true;res();}}
  window.FR_BOOT_RELEASE=release;
  function tdone(){titleOk=true;setTimeout(release,300);check();}
