@@ -1,8 +1,9 @@
 {
  "name": "Fallen Runes",
  "short_name": "Fallen Runes",
- "start_url": "./",
- "scope": "./",
+ "id": "/fr-play/",
+ "start_url": "/fr-play/",
+ "scope": "/fr-play/",
  "display": "standalone",
  "orientation": "portrait",
  "background_color": "#000000",
