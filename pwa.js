@@ -10,7 +10,7 @@
      ask the worker to warm the hd art in the background. */
   if('serviceWorker' in navigator){var sw=navigator.serviceWorker;
     sw.register('sw.js',{updateViaCache:'none'}).then(function(r){r.update().catch(function(){});}).catch(function(){});
-    sw.ready.then(function(r){var w=function(){if(r.active)r.active.postMessage('fr-warm');};addEventListener('load',function(){setTimeout(w,4000);});document.addEventListener('visibilitychange',function(){if(!document.hidden)w();});});}
+    sw.ready.then(function(r){var w=function(){if(r.active)r.active.postMessage('fr-warm');};addEventListener('load',function(){setTimeout(w,4000);});document.addEventListener('visibilitychange',function(){if(!document.hidden)w();});sw.addEventListener('controllerchange',function(){setTimeout(w,1000);});});}
   /* s1785: a game chunk that fails to load must never fall through to the base Wildbound title. Online: drop this game's
      caches and the worker, reload once from the network. Offline: say so on screen. */
   var bad=0;addEventListener('error',function(e){var t=e.target;if(t&&t.tagName==='SCRIPT'&&/\/wb\.[^\/]*\.min\.js/.test(t.src||''))bad++;},true);
