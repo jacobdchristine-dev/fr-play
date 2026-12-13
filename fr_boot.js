@@ -71,7 +71,9 @@ function box(x,y,w,h,g){if(window.WB_hudOff)return;const c=g||ctx;c.fillStyle=GS
  var T=window.FR_TITLE_IMG=new Image();T.fetchPriority='high';T.decoding='sync';
  var D=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src'),q=[],open=false,act=0,MAX=8,p0=0,titleOk=false,ready=false,res;
  window.FR_BOOT_READY=new Promise(function(r){res=r;});
- function check(){if(!ready&&titleOk&&open&&p0===0){ready=true;res();}}
+ /* s1886 (Jake 12-13 "Pana copy is still booting up pixelated"): the menu may show at the 2.5s cap, but the game itself starts only once every priority-0 hd image (tiles, NPCs, hero, world art) is in: FR_HD_P */
+ var hres;window.FR_HD_P=new Promise(function(r){hres=r;});
+ function check(){if(open&&p0===0)hres();if(!ready&&titleOk&&open&&p0===0){ready=true;res();}}
  function pri(u){return /hd\/(npc|world|hero|tb)\//.test(u)||/hero_walk|back\/player/.test(u)?0:/hd\/fx\//.test(u)?3:/hd\/(fr\/)?back\//.test(u)?2:1;}
  function pump(){q.sort(function(a,b){return a.p-b.p});while(act<MAX&&q.length){var j=q.shift();act++;var done=(function(p){return function(){act--;if(p===0)p0--;pump();check();};})(j.p);
   j.i.addEventListener('load',done,{once:true});j.i.addEventListener('error',done,{once:true});D.set.call(j.i,j.u);}}
