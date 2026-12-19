@@ -96,6 +96,9 @@ function box(x,y,w,h,g){if(window.WB_hudOff)return;const c=g||ctx;c.fillStyle=GS
  setTimeout(release,15000);
  setTimeout(fin,8000);
  // server saves, fetched now (before the game chunks compete for the network); store.js uses this same answer for its boot sync
+ // s1989 review mode (Interior Walk trick embeds this exact game): ?review=<map>,<x>,<y>[,<dir>] starts a throwaway new game at that tile.
+ // store.js keeps every key under 'friw:g:' and never talks to the save server, so Jake's real saves are never read or written.
+ window.FR_REVIEW=(function(){var m=/^([A-Za-z0-9_]{1,40}),(\d{1,3}),(\d{1,3})(?:,(up|down|left|right))?$/.exec(new URLSearchParams(location.search).get('review')||'');return m?{map:m[1],x:+m[2],y:+m[3],dir:m[4]||'up'}:null;})();
  var NS=(new URLSearchParams(location.search).get('ns')||'').replace(/[^a-z0-9]/g,'').slice(0,16);
  // s1768: inside the Pana app the backend answers through the trick SDK (store.js's first path); a bare fetch alone came back not-ok there, so the menu offered NEW GAME only. Try fetch, then the SDK.
  function fq(){return Promise.race([fetch('_api/queries/saves?'+new URLSearchParams({ns:NS}),{cache:'no-store'}).then(function(r){return r.json();}),new Promise(function(_,j){setTimeout(function(){j(new Error('timeout'));},5000);})]);}
@@ -105,7 +108,7 @@ function box(x,y,w,h,g){if(window.WB_hudOff)return;const c=g||ctx;c.fillStyle=GS
  // s1784: in the Pana app the plain fetch has no credentials (401) and the SDK only gets its token from the app after asking; running them one after
  // the other kept the save list out past the menu cap on a phone (title offered NEW GAME only). Both start now; the first good answer wins.
  window.FR_SAVES_P=new Promise(function(res){var n=0,last=null;function one(p){p.then(function(r){if(okS(r))res(r);else{last=last||r;if(++n===2)res(last);}},function(e){last=last||{ok:false,error:String(e&&e.message||e)};if(++n===2)res(last);});}
-  one(fq());one(sq());});
+  if(window.FR_REVIEW){res({ok:true,saves:{}});return;}one(fq());one(sq());});
  // title painter (moved from fr_core s1444/s1501): painted sky+logo, twinkles, falling runes. Time based so the runes run on smoothly when fr_core takes over.
  var R='ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ',W0=160,H0=144;
  window.FR_PAINT_TITLE=function(g){var f=performance.now()/16.667;g.save();g.setTransform(4,0,0,4,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
