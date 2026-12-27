@@ -75,8 +75,12 @@ function box(x,y,w,h,g){if(window.WB_hudOff)return;const c=g||ctx;c.fillStyle=GS
  var hres;window.FR_HD_P=new Promise(function(r){hres=r;});
  function check(){if(open&&p0===0)hres();if(!ready&&titleOk&&open&&p0===0){ready=true;res();}}
  function pri(u){return /hd\/(npc|world|hero|tb)\//.test(u)||/hero_walk|back\/player/.test(u)?0:/hd\/fx\//.test(u)?3:/hd\/(fr\/)?back\//.test(u)?2:1;}
- function pump(){q.sort(function(a,b){return a.p-b.p});while(act<MAX&&q.length){var j=q.shift();act++;var done=(function(p){return function(){act--;if(p===0)p0--;pump();check();};})(j.p);
-  j.i.addEventListener('load',done,{once:true});j.i.addEventListener('error',done,{once:true});D.set.call(j.i,j.u);}}
+ /* s2406 (Jake 12-27 iPhone Glasswell in old pixel art): a failed hd/ fetch on a phone was final, so the image never loaded and the map fell back to old tiles.
+    Each hd/ image now retries up to 4 times (cache-busted, backing off) before it counts as done. FR_HD_BUMP(img) moves a queued image to the front. */
+ function pump(){q.sort(function(a,b){return (a.b?-1:a.p)-(b.b?-1:b.p)});while(act<MAX&&q.length){var j=q.shift();act++;(function(j){var fin=false;function ok(){if(fin)return;fin=true;j.i.removeEventListener('error',bad);act--;if(j.p===0)p0--;pump();check();}
+  function bad(){if(fin)return;fin=true;j.i.removeEventListener('load',ok);act--;j.r=(j.r||0)+1;if(j.r<=4){setTimeout(function(){q.unshift({i:j.i,u:String(j.u).replace(/([?&])fr_r=\d+/,'$1').replace(/[?&]$/,'')+(String(j.u).indexOf('?')>=0?'&':'?')+'fr_r='+j.r,p:j.p,r:j.r,b:j.b});pump();},400*j.r);pump();return;}if(j.p===0)p0--;pump();check();}
+  j.i.addEventListener('load',ok);j.i.addEventListener('error',bad);D.set.call(j.i,j.u);})(j);}}
+ window.FR_HD_BUMP=function(img){for(var k=0;k<q.length;k++)if(q[k].i===img){q[k].b=1;break;}if(open)pump();};
  Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,enumerable:D.enumerable,get:D.get,set:function(u){
   if(open&&!q.length&&act<MAX||this===T||!/(^|\/)hd\//.test(String(u)))return D.set.call(this,u);var p=pri(String(u));if(p===0)p0++;q.push({i:this,u:u,p:p});if(open)pump();}});
  // s1744: the Pana grid keeps the trick iframe hidden until its window 'load' event, and an image started before load holds that event.
